@@ -9,7 +9,7 @@ class AccountBase(BaseModel):
     name: str
     institution: str
     type: AccountType
-    balance: float
+    balance: float = 0
     currency: str = "TWD"
 
 
@@ -35,7 +35,7 @@ class AccountOut(AccountBase):
 class HoldingBase(BaseModel):
     symbol: str
     market: Market
-    quantity: float
+    quantity: float = 0
 
 
 class HoldingCreate(HoldingBase):
