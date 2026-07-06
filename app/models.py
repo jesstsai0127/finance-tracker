@@ -35,6 +35,7 @@ class Account(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=_utcnow, onupdate=_utcnow, nullable=False
     )
+    notion_page_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Holding(Base):
@@ -47,3 +48,4 @@ class Holding(Base):
     updated_at: Mapped[datetime] = mapped_column(
         default=_utcnow, onupdate=_utcnow, nullable=False
     )
+    notion_page_id: Mapped[str | None] = mapped_column(String, nullable=True)
