@@ -59,6 +59,25 @@ def _upsert_page(page_id: str | None, database_id: str, properties: dict) -> str
         return page_id
 
 
+def archive_page(page_id: str | None) -> None:
+    if not page_id:
+        return
+    headers = _headers()
+    if headers is None:
+        logger.warning("NOTION_API_KEY not set, skipping Notion archive")
+        return
+    try:
+        with httpx.Client(timeout=10) as client:
+            resp = client.patch(
+                f"{NOTION_API_BASE}/pages/{page_id}",
+                headers=headers,
+                json={"archived": True},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        logger.warning("Notion archive failed: %s", exc)
+
+
 def sync_account(account: Account, db: Session) -> None:
     database_id = os.environ.get("NOTION_ACCOUNTS_DB_ID")
     if not database_id:
