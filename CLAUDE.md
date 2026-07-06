@@ -57,6 +57,11 @@
 - **角色**：唯讀儀表板。本地 SQLite 是 single source of truth，Notion 不接受使用者編輯回寫（單向同步，DB → Notion）
 - **時機**：`POST /accounts`、`PATCH /accounts/{id}`、`POST /holdings`、`PATCH /holdings/{id}` 寫入 SQLite 成功後，額外呼叫 Notion API 建立/更新對應頁面
 - **失敗處理**：Notion API 呼叫失敗不應該讓本地寫入的 API response 失敗（本地 DB 才是權威來源），記 log 即可，之後可以加補跑機制
+- **已建立的 Notion 資源**（2026-07-06，用同一個 NOTION_API_KEY integration，已 retrieve 驗證 schema 生效）：
+  - Finance Tracker 頁面（獨立頂層頁面，不掛在 AXIS Assistant 底下）：`[redacted-personal-page-id]`
+  - Accounts database：`[redacted-personal-db-id]`（Name/Institution/Type/Balance/Currency/Updated At）
+  - Holdings database：`[redacted-personal-db-id]`（Symbol/Market/Quantity/Updated At）
+  - 實作 sync service 時，這兩個 ID 走 env var（`NOTION_ACCOUNTS_DB_ID`、`NOTION_HOLDINGS_DB_ID`），不要寫死在程式碼裡
 
 ## 明確不在這次範圍內
 
