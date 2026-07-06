@@ -76,12 +76,21 @@
   3. 最後定案：拿掉 `/finance` 整組，只留 `/net_worth`（唯一真正會想「隨手問一句」的查詢），`accounts`/`holdings` 清單需求全部導去網頁（網頁本來就比文字清單更適合瀏覽）
 - `checkOpsHealth()`（`/status` 用）非同步查一次 `/health`，finance-tracker 掛掉只會讓 `/status` 顯示 ❌，不會拖垮其他 AXIS 功能（沒有做「啟動時檢查失敗就整個 process crash」，那樣風險太大）
 
-## 網頁 UI（2026-07-06 新增，唯一的新增/修改/刪除入口）
+## 網頁 UI（2026-07-06 新增，唯一的新增/修改/刪除入口；2026-07-06 拆成兩頁套用深色新規格）
 
-- `app/static/index.html`：純 HTML/CSS/JS，無框架無建置流程，直接 fetch 呼叫既有的 `/v1/*` API，FastAPI 用 `StaticFiles` 掛在 `/`（`/health`、`/v1/*` 路由優先比對，其餘路徑才落到這個靜態頁）
-- 帳戶類型欄位是 `<input list="...">`（自由輸入＋常見選項 datalist 建議），另外有「這是負債」勾選框對應 `is_liability`——新增房地產/退休金這類新類型，直接在網頁上打字就好，不用改任何程式碼
+- 兩個獨立頁面，規格見 `~/projects/assistant/web-ui-style-guide.md`（深色版，Inter 字型，不用框架）：
+  - `/net_worth`（`app/static/net_worth.html`）：唯讀總覽，Telegram `/net_worth` 指令連過去的頁面，只顯示淨值跟明細，不能編輯
+  - `/net_worth_settings`（`app/static/net_worth_settings.html`）：新增/修改/刪除帳戶、持股的管理頁，兩者故意分開，不要合併回一頁
+- `app/main.py` 用明確的 FastAPI route（`FileResponse`）分別回這兩個 HTML 檔，不是靠 `StaticFiles` 掛整個目錄；`GET /` 導向（307 redirect）`/net_worth`
+- 帳戶類型欄位是 `<input list="...">`（自由輸入＋常見選項 datalist 建議），另外有「這是負債」勾選框對應 `is_liability`；新增帳戶/持股表單可以順便填「起始金額/股數」（可留空，預設 0）——一開始設計成兩個獨立動作（建立身份 vs 填數值），後來使用者反應「還要回頭找那一列填金額」不直覺，改成表單本身可以順便帶初始值，PATCH 改值的操作還是保留（之後要改既有的數字用）
 - Port binding：`docker-compose.yml` 除了 `127.0.0.1:3004`（給同機的 AXIS/tg-bridge 呼叫），另外加綁 YYDS 的 Tailscale IP（`100.104.146.38:3004`），讓同一個 tailnet 裡的裝置（例如手機瀏覽器）能連進來新增/修改資料——不是對外公開網路，只有已加入這個 tailnet 的裝置能連
-- ⚠️ 若 YYDS 的 Tailscale IP 變動（重新加入 tailnet 等情況），`docker-compose.yml` 裡的 IP 跟 `tg-bridge` 的 `FINANCE_TRACKER_UI_URL` 都要跟著更新
+- ⚠️ 若 YYDS 的 Tailscale IP 變動（重新加入 tailnet 等情況），`docker-compose.yml` 裡的 IP 跟 `tg-bridge` 的 `FINANCE_TRACKER_UI_URL`（現在指向 `/net_worth`，不是裸 `/`）都要跟著更新
+
+## 待辦：歷史資料（2026-07-06 討論，尚未實作）
+
+- 使用者未來想在 `/net_worth` 頁面加趨勢圖，但目前 `accounts.balance`／`holdings.quantity` 是直接覆蓋的欄位，改值當下舊值就不見了，只有 `updated_at`（最後改動時間），沒有「某個時間點的值是多少」這種歷史序列
+- 已確認**不能**靠 Notion 抄捷徑：查證過 Notion API 沒有讀取欄位歷史/過去數值的 endpoint（官方文件 + 社群討論都證實），而且我們自己對 Notion 的同步本來就是 upsert 同一頁，Notion 端現在也只有最新狀態，沒有藏著歷史資料
+- 結論：要做趨勢圖，歷史紀錄要在 finance-tracker 自己這邊做（例如另開一張 snapshot 表，在改值當下或排程時多存一筆帶時間戳的紀錄），下一步等使用者確認要怎麼設計再動手
 
 ## 明確不在這次範圍內
 
