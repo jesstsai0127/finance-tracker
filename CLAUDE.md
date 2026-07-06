@@ -20,9 +20,10 @@
 
 ## 資料模型（Phase 1）
 
-**accounts**（存款/貸款/信用卡，一張表用 type 區分，比照 Firefly III 的帳戶/負債概念）
-- id, name, institution（永豐/玉山/台新/郵局...）, type（deposit/loan/credit_card/cash）, balance, currency, updated_at
+**accounts**（存款/貸款/信用卡/房地產/退休金...，一張表用 `is_liability` 區分資產或負債，比照 Firefly III 的帳戶/負債概念）
+- id, name, institution（永豐/玉山/台新/郵局...）, **type（2026-07-06 起改成自由文字，不再限制 deposit/loan/credit_card/cash 這 4 個值，方便之後加房地產/退休金/保單等新類型不用改程式碼）**, **is_liability**（布林，決定這筆要不要從淨值扣掉；建立時省略的話，`type` 剛好是舊的 `loan`/`credit_card` 字串會自動推斷成負債，其他一律預設資產——新類型一定要自己講清楚）, balance, currency, updated_at
 - 信用卡只記本月帳單總額進 balance，不拆逐筆
+- ⚠️ `is_liability` 才是淨值計算唯一依據，不要回頭用 type 字串猜（2026-07-06 之前的版本直接判斷 `type == loan/credit_card` 才是負債，導致貸款/信用卡餘額被當資產加進淨值，方向整個反了，發現後已修正）
 
 **holdings**（證券持股，只存股數，不記錄逐筆買賣交易）
 - id, symbol（例如 2330.TW 或 AAPL）, market（TW/US）, quantity, updated_at
@@ -65,18 +66,19 @@
   - Holdings database：`[redacted-personal-db-id]`（Symbol/Market/Quantity/Updated At）
   - 實作 sync service 時，這兩個 ID 走 env var（`NOTION_ACCOUNTS_DB_ID`、`NOTION_HOLDINGS_DB_ID`），不要寫死在程式碼裡
 
-## AXIS 整合（2026-07-06 完成）
+## AXIS 整合（2026-07-06 完成，2026-07-06 簡化為唯讀查詢）
 
 - `~/projects/telegram-mcp-suite/tg-bridge/lib/finance-tracker.js` 是薄 client，呼叫這裡的 `/health` 跟 `/v1/*`
-- Telegram 端所有財務相關指令收斂在同一個根指令 `/finance` 底下，用第一個參數當子指令（`/finance addaccount ...`、`/finance accounts`、`/finance updatebalance ...` 等），不要每加一個動作就開一個新的頂層指令——避免 Telegram 的「/」選單被塞爆
+- **新增/修改/刪除一律走網頁 UI（見下），不做 Telegram 指令。** 一開始有做過 `/finance addaccount 名稱,機構,類型` 這種逗號語法指令，後來 `type` 改成自由文字＋`is_liability` 之後，逗號語法只會越來越難打，使用者本人也覺得記 id 再下指令不直覺，改成統一導去網頁表單
+- `/finance` 底下現在只保留唯讀查詢子指令：`networth`、`accounts`、`holdings`、`help`；`help`（或任何不認得的子指令）會列出網頁 UI 的網址
 - `checkOpsHealth()`（`/status` 用）非同步查一次 `/health`，finance-tracker 掛掉只會讓 `/status` 顯示 ❌，不會拖垮其他 AXIS 功能（沒有做「啟動時檢查失敗就整個 process crash」，那樣風險太大）
 
-## 網頁 UI（2026-07-06 新增）
+## 網頁 UI（2026-07-06 新增，唯一的新增/修改/刪除入口）
 
 - `app/static/index.html`：純 HTML/CSS/JS，無框架無建置流程，直接 fetch 呼叫既有的 `/v1/*` API，FastAPI 用 `StaticFiles` 掛在 `/`（`/health`、`/v1/*` 路由優先比對，其餘路徑才落到這個靜態頁）
-- 用途：比起要記 id 再下 `/finance updatebalance id,金額` 這種指令，網頁上直接看清單、輸入框改數字更直覺
-- Port binding：`docker-compose.yml` 除了 `127.0.0.1:3004`（給同機的 AXIS/tg-bridge 呼叫），另外加綁 YYDS 的 Tailscale IP（`100.104.146.38:3004`），讓同一個 tailnet 裡的裝置（例如手機瀏覽器）能連進來看/改資料——不是對外公開網路，只有已加入這個 tailnet 的裝置能連
-- ⚠️ 若 YYDS 的 Tailscale IP 變動（重新加入 tailnet等情況），`docker-compose.yml` 裡的 IP 要跟著更新
+- 帳戶類型欄位是 `<input list="...">`（自由輸入＋常見選項 datalist 建議），另外有「這是負債」勾選框對應 `is_liability`——新增房地產/退休金這類新類型，直接在網頁上打字就好，不用改任何程式碼
+- Port binding：`docker-compose.yml` 除了 `127.0.0.1:3004`（給同機的 AXIS/tg-bridge 呼叫），另外加綁 YYDS 的 Tailscale IP（`100.104.146.38:3004`），讓同一個 tailnet 裡的裝置（例如手機瀏覽器）能連進來新增/修改資料——不是對外公開網路，只有已加入這個 tailnet 的裝置能連
+- ⚠️ 若 YYDS 的 Tailscale IP 變動（重新加入 tailnet 等情況），`docker-compose.yml` 裡的 IP 跟 `tg-bridge` 的 `FINANCE_TRACKER_UI_URL` 都要跟著更新
 
 ## 明確不在這次範圍內
 
