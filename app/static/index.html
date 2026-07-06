@@ -39,12 +39,19 @@
     <form class="add-form" id="add-account-form">
       <input type="text" name="name" placeholder="名稱" required>
       <input type="text" name="institution" placeholder="機構" required>
-      <select name="type" required>
-        <option value="deposit">存款</option>
-        <option value="loan">貸款</option>
-        <option value="credit_card">信用卡</option>
-        <option value="cash">現金</option>
-      </select>
+      <input type="text" name="type" placeholder="類型（自由輸入，例：存款/房地產）" list="type-suggestions" required>
+      <datalist id="type-suggestions">
+        <option value="存款">
+        <option value="貸款">
+        <option value="信用卡">
+        <option value="現金">
+        <option value="房地產">
+        <option value="退休金">
+        <option value="保單">
+      </datalist>
+      <label style="display:flex;align-items:center;gap:4px;font-size:13px">
+        <input type="checkbox" name="is_liability"> 這是負債（欠的錢，不是資產）
+      </label>
       <select name="currency">
         <option value="TWD">TWD</option>
         <option value="USD">USD</option>
@@ -69,7 +76,9 @@
   <div id="error" class="error"></div>
 
 <script>
-const ACCOUNT_TYPE_LABELS = { deposit: '存款', loan: '貸款', credit_card: '信用卡', cash: '現金' };
+// type 現在是自由文字（例如「房地產」），這裡只是舊版固定 4 選項的中文顯示對照，
+// 查不到就直接顯示原始字串。
+const LEGACY_TYPE_LABELS = { deposit: '存款', loan: '貸款', credit_card: '信用卡', cash: '現金' };
 
 function showError(err) {
   document.getElementById('error').textContent = err.message || String(err);
@@ -108,15 +117,19 @@ async function loadAccounts() {
     table.innerHTML = '<tr><td class="empty">目前沒有任何帳戶</td></tr>';
     return;
   }
-  table.innerHTML = accounts.map((a) => `
+  table.innerHTML = accounts.map((a) => {
+    const typeName = LEGACY_TYPE_LABELS[a.type] || a.type;
+    const tag = a.is_liability ? '負債' : '資產';
+    return `
     <tr data-id="${a.id}">
-      <td class="name">${a.name}<div class="meta">${a.institution}／${ACCOUNT_TYPE_LABELS[a.type] || a.type}</div></td>
+      <td class="name">${a.name}<div class="meta">${a.institution}／${typeName}／${tag}</div></td>
       <td>${a.currency}</td>
       <td><input type="number" step="any" value="${a.balance}" class="balance-input"></td>
       <td><button class="save" data-action="save-account">存</button></td>
       <td><button class="delete" data-action="delete-account">刪</button></td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 }
 
 async function loadHoldings() {
@@ -183,6 +196,7 @@ document.getElementById('add-account-form').addEventListener('submit', async (e)
       name: form.get('name'),
       institution: form.get('institution'),
       type: form.get('type'),
+      is_liability: form.get('is_liability') === 'on',
       currency: form.get('currency')
     });
     e.target.reset();
