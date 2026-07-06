@@ -15,6 +15,7 @@
 
 - **語言/框架**：Python + FastAPI（Pydantic 型別驗證、自動產生 OpenAPI `/docs`，方便之後開源跟 AXIS 對接）
 - **資料庫**：SQLite（個人資料量小，零設定，別人 fork 下來不用額外裝資料庫服務）
+  - ⚠️ 目前沒有 migration 工具（沒用 Alembic），schema 改動全靠 `Base.metadata.create_all()`，只會建缺少的表、**不會**對已存在的表加欄位。2026-07-06 加 `is_liability` 欄位時就因為這樣線上 500（`no such column`），當時 DB 剛好還是空的所以直接砍檔重建解決。之後如果已經有真實資料，schema 改動要嘛手動寫 `ALTER TABLE`，要嘛在能接受風險的情況下才能繼續用砍檔重建這招
 - **部署**：Docker，比照 `~/notification-gateway/` 的模式（`python:3.12-slim` base、docker-compose.yml 綁 `127.0.0.1:3004:3004`、容器內綁 `0.0.0.0`、`GET /health`、docker-compose 原生 healthcheck）。3004 是目前機器上下一個空號 port（3001=tg-bridge、3002=AI Gateway、3003=通知閘道）
 
 ## 資料模型（Phase 1）
