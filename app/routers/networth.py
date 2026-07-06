@@ -12,16 +12,14 @@ router = APIRouter(tags=["networth"])
 
 _MARKET_CURRENCY = {models.Market.TW: "TWD", models.Market.US: "USD"}
 
-# loan/credit_card 的 balance 代表「欠多少錢」（負債），要從淨值扣掉；
-# deposit/cash 的 balance 代表「有多少錢」（資產），要加進淨值。
-_LIABILITY_TYPES = {models.AccountType.loan, models.AccountType.credit_card}
-
 
 @router.get("/networth", response_model=schemas.NetworthOut)
 def get_networth(db: Session = Depends(get_db)):
+    # is_liability 是資料本身的欄位（新增時使用者自己講清楚或用舊規則推斷），
+    # 淨值計算不用再對 type 字串做任何假設。
     accounts_total: dict[str, float] = defaultdict(float)
     for account in db.query(models.Account).all():
-        sign = -1 if account.type in _LIABILITY_TYPES else 1
+        sign = -1 if account.is_liability else 1
         accounts_total[account.currency] += sign * account.balance
 
     holdings_value: dict[str, float] = defaultdict(float)
