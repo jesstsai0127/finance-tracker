@@ -1,0 +1,27 @@
+services:
+  finance-tracker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      FINANCE_TRACKER_DB_PATH: /app/data/finance.db
+    # 只給本機服務用（AXIS/tg-bridge 同一台機器上呼叫），不對外開放
+    ports:
+      - "127.0.0.1:3004:3004"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3004/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
