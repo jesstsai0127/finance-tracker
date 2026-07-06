@@ -33,9 +33,10 @@
 ## API 端點（Phase 1）
 
 - `GET /health`
-- `GET /accounts`、`POST /accounts`、`PATCH /accounts/{id}`
-- `GET /holdings`、`POST /holdings`、`PATCH /holdings/{id}`
-- `GET /networth`：彙總 accounts 餘額 + holdings（股數 × 即時股價）算出總淨值，這是 AXIS 之後主要會呼叫的端點
+- `GET /v1/accounts`、`POST /v1/accounts`、`PATCH /v1/accounts/{id}`、`DELETE /v1/accounts/{id}`
+- `GET /v1/holdings`、`POST /v1/holdings`、`PATCH /v1/holdings/{id}`、`DELETE /v1/holdings/{id}`
+- `GET /v1/networth`：彙總 accounts 餘額 + holdings（股數 × 即時股價）算出總淨值，依幣別分組，這是 AXIS 之後主要會呼叫的端點
+- `POST`/建立時 `balance`、`quantity` 皆可省略，預設 0——「建立帳戶/持股身份」跟「填入金額/股數」是兩個獨立動作，不強迫使用者一次提供全部欄位
 
 ## API 合約保證（避免 AXIS 整合時兩邊修改互相打壞）
 
@@ -63,8 +64,21 @@
   - Holdings database：`[redacted-personal-db-id]`（Symbol/Market/Quantity/Updated At）
   - 實作 sync service 時，這兩個 ID 走 env var（`NOTION_ACCOUNTS_DB_ID`、`NOTION_HOLDINGS_DB_ID`），不要寫死在程式碼裡
 
+## AXIS 整合（2026-07-06 完成）
+
+- `~/projects/telegram-mcp-suite/tg-bridge/lib/finance-tracker.js` 是薄 client，呼叫這裡的 `/health` 跟 `/v1/*`
+- Telegram 端所有財務相關指令收斂在同一個根指令 `/finance` 底下，用第一個參數當子指令（`/finance addaccount ...`、`/finance accounts`、`/finance updatebalance ...` 等），不要每加一個動作就開一個新的頂層指令——避免 Telegram 的「/」選單被塞爆
+- `checkOpsHealth()`（`/status` 用）非同步查一次 `/health`，finance-tracker 掛掉只會讓 `/status` 顯示 ❌，不會拖垮其他 AXIS 功能（沒有做「啟動時檢查失敗就整個 process crash」，那樣風險太大）
+
+## 網頁 UI（2026-07-06 新增）
+
+- `app/static/index.html`：純 HTML/CSS/JS，無框架無建置流程，直接 fetch 呼叫既有的 `/v1/*` API，FastAPI 用 `StaticFiles` 掛在 `/`（`/health`、`/v1/*` 路由優先比對，其餘路徑才落到這個靜態頁）
+- 用途：比起要記 id 再下 `/finance updatebalance id,金額` 這種指令，網頁上直接看清單、輸入框改數字更直覺
+- Port binding：`docker-compose.yml` 除了 `127.0.0.1:3004`（給同機的 AXIS/tg-bridge 呼叫），另外加綁 YYDS 的 Tailscale IP（`100.104.146.38:3004`），讓同一個 tailnet 裡的裝置（例如手機瀏覽器）能連進來看/改資料——不是對外公開網路，只有已加入這個 tailnet 的裝置能連
+- ⚠️ 若 YYDS 的 Tailscale IP 變動（重新加入 tailnet等情況），`docker-compose.yml` 裡的 IP 要跟著更新
+
 ## 明確不在這次範圍內
 
 - 信用卡逐筆消費紀錄與分類
 - 股票買賣交易帳本、成本基礎/損益計算（只算現值，不算賺賠）
-- AXIS 整合本身（等這個獨立程式先能動、有 API 之後再說）
+- 完整交易分類帳（Firefly III/YNAB 那種「餘額是交易加總算出來的」模型）——目前 balance/quantity 就是可以直接改的欄位，這是刻意的簡化
