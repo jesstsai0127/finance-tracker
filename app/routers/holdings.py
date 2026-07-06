@@ -47,3 +47,16 @@ def update_holding(
     db.refresh(holding)
     _sync_to_notion(holding, db)
     return holding
+
+
+@router.delete("/{holding_id}", status_code=204)
+def delete_holding(holding_id: int, db: Session = Depends(get_db)):
+    holding = db.get(models.Holding, holding_id)
+    if holding is None:
+        raise HTTPException(status_code=404, detail="holding not found")
+    try:
+        notion.archive_page(holding.notion_page_id)
+    except Exception:
+        logger.exception("unexpected error archiving holding %s in Notion", holding_id)
+    db.delete(holding)
+    db.commit()
