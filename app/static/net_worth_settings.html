@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Net Worth Settings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #1c1c1e;
+    color: #f5f5f7;
+    margin: 0;
+    padding: 48px 20px;
+  }
+  .page { max-width: 460px; margin: 0 auto; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .subtitle { font-size: 14px; color: #98989d; margin: 0 0 36px; }
+  .back-link { display: inline-block; font-size: 14px; color: #98989d; text-decoration: none; border-bottom: 1px solid #636366; margin-bottom: 36px; }
+  .back-link:hover { color: #f5f5f7; }
+  .section-label { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #8e8e93; text-transform: uppercase; margin: 0 0 12px; }
+  .section { margin-bottom: 36px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #38383a; }
+  .row:last-child { border-bottom: none; }
+  .row-name { font-weight: 500; font-size: 15px; }
+  .row-meta { font-size: 12px; color: #8e8e93; margin-top: 2px; }
+  .row-actions { display: flex; align-items: center; gap: 8px; }
+  .empty { font-size: 14px; color: #8e8e93; padding: 13px 0; }
+
+  input[type=text], input[type=number], select {
+    font-family: inherit;
+    font-size: 14px;
+    background: #2c2c2e;
+    color: #f5f5f7;
+    border: 1px solid #38383a;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  input[type=number] { width: 100px; }
+  input::placeholder { color: #636366; }
+  label.checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #98989d; }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  button.save { background: #38383a; color: #f5f5f7; }
+  button.delete { background: transparent; color: #ff453a; border: 1px solid #ff453a; }
+  button.add { background: #f5f5f7; color: #1c1c1e; margin-top: 4px; }
+
+  form.add-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .error { font-size: 13px; color: #ff453a; margin-top: 24px; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <a class="back-link" href="/net_worth" id="back-link"></a>
+    <h1 id="title"></h1>
+    <p class="subtitle" id="subtitle"></p>
+
+    <p class="section-label" id="accounts-label"></p>
+    <div class="section" id="accounts-list"></div>
+    <form class="add-form" id="add-account-form">
+      <input type="text" name="name" id="ph-name" required>
+      <input type="text" name="institution" id="ph-institution" required>
+      <input type="text" name="type" list="type-suggestions" id="ph-type" required>
+      <datalist id="type-suggestions">
+        <option value="存款"><option value="貸款"><option value="信用卡">
+        <option value="現金"><option value="房地產"><option value="退休金"><option value="保單">
+      </datalist>
+      <label class="checkbox"><input type="checkbox" name="is_liability"> <span id="ph-liability"></span></label>
+      <select name="currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
+      <input type="number" step="any" name="balance" id="ph-balance">
+      <button type="submit" class="add" id="ph-add-account"></button>
+    </form>
+
+    <p class="section-label" id="holdings-label" style="margin-top:36px"></p>
+    <div class="section" id="holdings-list"></div>
+    <form class="add-form" id="add-holding-form">
+      <input type="text" name="symbol" id="ph-symbol" required>
+      <select name="market"><option value="TW">TW</option><option value="US">US</option></select>
+      <input type="number" step="any" name="quantity" id="ph-quantity">
+      <button type="submit" class="add" id="ph-add-holding"></button>
+    </form>
+
+    <div class="error" id="error"></div>
+  </div>
+
+<script>
+const STRINGS = {
+  'zh-Hant': {
+    title: 'Net Worth Settings',
+    subtitle: '新增／修改／刪除帳戶或持股',
+    backLink: '← 回淨值總覽',
+    accountsLabel: '帳戶',
+    holdingsLabel: '持股',
+    emptyAccounts: '目前沒有任何帳戶',
+    emptyHoldings: '目前沒有任何持股',
+    save: '存',
+    delete: '刪',
+    addAccount: '新增帳戶',
+    addHolding: '新增持股',
+    liability: '這是負債（欠的錢）',
+    phName: '名稱',
+    phInstitution: '機構',
+    phType: '類型（自由輸入）',
+    phBalance: '起始金額（可留空）',
+    phSymbol: '代號（例：2330）',
+    phQuantity: '股數（可留空）',
+    asset: '資產',
+    liabilityTag: '負債'
+  }
+};
+const LOCALE = 'zh-Hant';
+function t(key) { return STRINGS[LOCALE][key]; }
+
+const LEGACY_TYPE_LABELS = { deposit: '存款', loan: '貸款', credit_card: '信用卡', cash: '現金' };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function showError(err) { document.getElementById('error').textContent = err.message || String(err); }
+function clearError() { document.getElementById('error').textContent = ''; }
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).detail || ''; } catch {}
+    throw new Error(`HTTP ${res.status}${detail ? ' - ' + detail : ''}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function renderAccounts(accounts) {
+  const container = document.getElementById('accounts-list');
+  container.innerHTML = '';
+  if (accounts.length === 0) {
+    container.appendChild(el('div', 'empty', t('emptyAccounts')));
+    return;
+  }
+  for (const a of accounts) {
+    const typeName = LEGACY_TYPE_LABELS[a.type] || a.type;
+    const tag = a.is_liability ? t('liabilityTag') : t('asset');
+    const row = el('div', 'row');
+    row.dataset.id = a.id;
+
+    const left = el('div');
+    left.appendChild(el('div', 'row-name', a.name));
+    left.appendChild(el('div', 'row-meta', `${a.institution} ／ ${typeName} ／ ${tag}`));
+
+    const actions = el('div', 'row-actions');
+    const currencyLabel = el('span', 'row-meta', a.currency);
+    const balanceInput = document.createElement('input');
+    balanceInput.type = 'number';
+    balanceInput.step = 'any';
+    balanceInput.value = a.balance;
+    balanceInput.className = 'balance-input';
+    const saveBtn = el('button', 'save', t('save'));
+    saveBtn.onclick = async () => {
+      try {
+        clearError();
+        await api('PATCH', `/v1/accounts/${a.id}`, { balance: Number(balanceInput.value) });
+        await refreshAll();
+      } catch (err) { showError(err); }
+    };
+    const deleteBtn = el('button', 'delete', t('delete'));
+    deleteBtn.onclick = async () => {
+      try {
+        clearError();
+        await api('DELETE', `/v1/accounts/${a.id}`);
+        await refreshAll();
+      } catch (err) { showError(err); }
+    };
+    actions.appendChild(currencyLabel);
+    actions.appendChild(balanceInput);
+    actions.appendChild(saveBtn);
+    actions.appendChild(deleteBtn);
+
+    row.appendChild(left);
+    row.appendChild(actions);
+    container.appendChild(row);
+  }
+}
+
+function renderHoldings(holdings) {
+  const container = document.getElementById('holdings-list');
+  container.innerHTML = '';
+  if (holdings.length === 0) {
+    container.appendChild(el('div', 'empty', t('emptyHoldings')));
+    return;
+  }
+  for (const h of holdings) {
+    const row = el('div', 'row');
+    row.dataset.id = h.id;
+
+    const left = el('div');
+    left.appendChild(el('div', 'row-name', h.symbol));
+    left.appendChild(el('div', 'row-meta', h.market));
+
+    const actions = el('div', 'row-actions');
+    const quantityInput = document.createElement('input');
+    quantityInput.type = 'number';
+    quantityInput.step = 'any';
+    quantityInput.value = h.quantity;
+    const saveBtn = el('button', 'save', t('save'));
+    saveBtn.onclick = async () => {
+      try {
+        clearError();
+        await api('PATCH', `/v1/holdings/${h.id}`, { quantity: Number(quantityInput.value) });
+        await refreshAll();
+      } catch (err) { showError(err); }
+    };
+    const deleteBtn = el('button', 'delete', t('delete'));
+    deleteBtn.onclick = async () => {
+      try {
+        clearError();
+        await api('DELETE', `/v1/holdings/${h.id}`);
+        await refreshAll();
+      } catch (err) { showError(err); }
+    };
+    actions.appendChild(quantityInput);
+    actions.appendChild(saveBtn);
+    actions.appendChild(deleteBtn);
+
+    row.appendChild(left);
+    row.appendChild(actions);
+    container.appendChild(row);
+  }
+}
+
+async function refreshAll() {
+  const [accounts, holdings] = await Promise.all([
+    api('GET', '/v1/accounts'),
+    api('GET', '/v1/holdings')
+  ]);
+  renderAccounts(accounts);
+  renderHoldings(holdings);
+}
+
+function applyStrings() {
+  document.getElementById('back-link').textContent = t('backLink');
+  document.getElementById('title').textContent = t('title');
+  document.getElementById('subtitle').textContent = t('subtitle');
+  document.getElementById('accounts-label').textContent = t('accountsLabel');
+  document.getElementById('holdings-label').textContent = t('holdingsLabel');
+  document.getElementById('ph-name').placeholder = t('phName');
+  document.getElementById('ph-institution').placeholder = t('phInstitution');
+  document.getElementById('ph-type').placeholder = t('phType');
+  document.getElementById('ph-liability').textContent = t('liability');
+  document.getElementById('ph-balance').placeholder = t('phBalance');
+  document.getElementById('ph-add-account').textContent = t('addAccount');
+  document.getElementById('ph-symbol').placeholder = t('phSymbol');
+  document.getElementById('ph-quantity').placeholder = t('phQuantity');
+  document.getElementById('ph-add-holding').textContent = t('addHolding');
+}
+
+document.getElementById('add-account-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    clearError();
+    const balance = form.get('balance');
+    await api('POST', '/v1/accounts', {
+      name: form.get('name'),
+      institution: form.get('institution'),
+      type: form.get('type'),
+      is_liability: form.get('is_liability') === 'on',
+      currency: form.get('currency'),
+      ...(balance ? { balance: Number(balance) } : {})
+    });
+    e.target.reset();
+    await refreshAll();
+  } catch (err) { showError(err); }
+});
+
+document.getElementById('add-holding-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    clearError();
+    const quantity = form.get('quantity');
+    await api('POST', '/v1/holdings', {
+      symbol: form.get('symbol'),
+      market: form.get('market'),
+      ...(quantity ? { quantity: Number(quantity) } : {})
+    });
+    e.target.reset();
+    await refreshAll();
+  } catch (err) { showError(err); }
+});
+
+applyStrings();
+refreshAll().catch(showError);
+</script>
+</body>
+</html>
