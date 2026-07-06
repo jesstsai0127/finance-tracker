@@ -4,19 +4,12 @@ import os
 import httpx
 from sqlalchemy.orm import Session
 
-from app.models import Account, AccountType, Holding, Market
+from app.models import Account, Holding, Market
 
 logger = logging.getLogger(__name__)
 
 NOTION_API_BASE = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
-
-_ACCOUNT_TYPE_LABELS = {
-    AccountType.deposit: "存款",
-    AccountType.loan: "貸款",
-    AccountType.credit_card: "信用卡",
-    AccountType.cash: "現金",
-}
 
 
 def _headers() -> dict[str, str] | None:
@@ -86,7 +79,8 @@ def sync_account(account: Account, db: Session) -> None:
     properties = {
         "Name": {"title": [{"text": {"content": account.name}}]},
         "Institution": {"rich_text": [{"text": {"content": account.institution}}]},
-        "Type": {"select": {"name": _ACCOUNT_TYPE_LABELS[account.type]}},
+        "Type": {"select": {"name": account.type}},
+        "Is Liability": {"checkbox": account.is_liability},
         "Balance": {"number": account.balance},
         "Currency": {"select": {"name": account.currency}},
         "Updated At": {"date": {"start": account.updated_at.isoformat()}},
