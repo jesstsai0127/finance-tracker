@@ -1,9 +1,13 @@
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DB_PATH = Path(__file__).resolve().parent.parent / "finance.db"
+DB_PATH = os.environ.get(
+    "FINANCE_TRACKER_DB_PATH",
+    str(Path(__file__).resolve().parent.parent / "finance.db"),
+)
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 engine = create_engine(
