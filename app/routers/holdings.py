@@ -1,10 +1,22 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.database import get_db
+from app.services import notion
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/holdings", tags=["holdings"])
+
+
+def _sync_to_notion(holding: models.Holding, db: Session) -> None:
+    try:
+        notion.sync_holding(holding, db)
+    except Exception:
+        logger.exception("unexpected error syncing holding %s to Notion", holding.id)
 
 
 @router.get("", response_model=list[schemas.HoldingOut])
@@ -18,6 +30,7 @@ def create_holding(payload: schemas.HoldingCreate, db: Session = Depends(get_db)
     db.add(holding)
     db.commit()
     db.refresh(holding)
+    _sync_to_notion(holding, db)
     return holding
 
 
@@ -32,4 +45,5 @@ def update_holding(
         setattr(holding, field, value)
     db.commit()
     db.refresh(holding)
+    _sync_to_notion(holding, db)
     return holding
