@@ -47,3 +47,16 @@ def update_account(
     db.refresh(account)
     _sync_to_notion(account, db)
     return account
+
+
+@router.delete("/{account_id}", status_code=204)
+def delete_account(account_id: int, db: Session = Depends(get_db)):
+    account = db.get(models.Account, account_id)
+    if account is None:
+        raise HTTPException(status_code=404, detail="account not found")
+    try:
+        notion.archive_page(account.notion_page_id)
+    except Exception:
+        logger.exception("unexpected error archiving account %s in Notion", account_id)
+    db.delete(account)
+    db.commit()
