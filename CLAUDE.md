@@ -66,11 +66,14 @@
   - Holdings database：`[redacted-personal-db-id]`（Symbol/Market/Quantity/Updated At）
   - 實作 sync service 時，這兩個 ID 走 env var（`NOTION_ACCOUNTS_DB_ID`、`NOTION_HOLDINGS_DB_ID`），不要寫死在程式碼裡
 
-## AXIS 整合（2026-07-06 完成，2026-07-06 簡化為唯讀查詢）
+## AXIS 整合（2026-07-06，經過三次迭代才定案）
 
-- `~/projects/telegram-mcp-suite/tg-bridge/lib/finance-tracker.js` 是薄 client，呼叫這裡的 `/health` 跟 `/v1/*`
-- **新增/修改/刪除一律走網頁 UI（見下），不做 Telegram 指令。** 一開始有做過 `/finance addaccount 名稱,機構,類型` 這種逗號語法指令，後來 `type` 改成自由文字＋`is_liability` 之後，逗號語法只會越來越難打，使用者本人也覺得記 id 再下指令不直覺，改成統一導去網頁表單
-- `/finance` 底下現在只保留唯讀查詢子指令：`networth`、`accounts`、`holdings`、`help`；`help`（或任何不認得的子指令）會列出網頁 UI 的網址
+- `~/projects/telegram-mcp-suite/tg-bridge/lib/finance-tracker.js` 是薄 client，呼叫這裡的 `/health` 跟 `/v1/networth`
+- **新增/修改/刪除一律走網頁 UI（見下），Telegram 完全不做這件事。** 帳戶類型改成自由文字＋`is_liability` 之後，逗號語法只會越來越難打，使用者本人也覺得記 id 再下指令不直覺，改成統一導去網頁表單
+- Telegram 端只留 **`/wealth`** 一個獨立頂層指令（查詢淨值，附網頁 UI 連結）。中間試過兩種做法都被使用者否決，記下來避免之後重蹈覆轍：
+  1. 一開始是 8 個 CRUD 相關頂層指令（`/addaccount`、`/updatebalance`...）→ 使用者覺得太多，怕塞爆「/」選單
+  2. 改成收斂進 `/finance` 底下用子指令（`/finance networth`、`/finance accounts`...）→ 使用者實際用起來才發現 Telegram 的 `setMyCommands` 選單**只認得到根指令，看不到子指令**，子指令完全不會出現在「/」自動完成裡，體感等於「只有打對字的人才找得到」，不直覺
+  3. 最後定案：拿掉 `/finance` 整組，只留 `/wealth`（唯一真正會想「隨手問一句」的查詢），`accounts`/`holdings` 清單需求全部導去網頁（網頁本來就比文字清單更適合瀏覽）
 - `checkOpsHealth()`（`/status` 用）非同步查一次 `/health`，finance-tracker 掛掉只會讓 `/status` 顯示 ❌，不會拖垮其他 AXIS 功能（沒有做「啟動時檢查失敗就整個 process crash」，那樣風險太大）
 
 ## 網頁 UI（2026-07-06 新增，唯一的新增/修改/刪除入口）
