@@ -52,6 +52,12 @@
 - 另外寫一支手動驗證腳本，真的打 TWSE OpenAPI / Yahoo Finance 確認格式解析正確（不放進自動化測試套件）
 - Docker 化後 `docker compose up`，實際 curl 過一輪 `/accounts`、`/holdings`、`/networth`，確認資料真的寫進 SQLite 且淨值計算正確
 
+## Notion 同步（2026-07-06 補充決策）
+
+- **角色**：唯讀儀表板。本地 SQLite 是 single source of truth，Notion 不接受使用者編輯回寫（單向同步，DB → Notion）
+- **時機**：`POST /accounts`、`PATCH /accounts/{id}`、`POST /holdings`、`PATCH /holdings/{id}` 寫入 SQLite 成功後，額外呼叫 Notion API 建立/更新對應頁面
+- **失敗處理**：Notion API 呼叫失敗不應該讓本地寫入的 API response 失敗（本地 DB 才是權威來源），記 log 即可，之後可以加補跑機制
+
 ## 明確不在這次範圍內
 
 - 信用卡逐筆消費紀錄與分類
