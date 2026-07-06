@@ -26,7 +26,10 @@ def list_accounts(db: Session = Depends(get_db)):
 
 @router.post("", response_model=schemas.AccountOut, status_code=201)
 def create_account(payload: schemas.AccountCreate, db: Session = Depends(get_db)):
-    account = models.Account(**payload.model_dump())
+    data = payload.model_dump()
+    if data["is_liability"] is None:
+        data["is_liability"] = data["type"] in models.LEGACY_LIABILITY_TYPES
+    account = models.Account(**data)
     db.add(account)
     db.commit()
     db.refresh(account)
