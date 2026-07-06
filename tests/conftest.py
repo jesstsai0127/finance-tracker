@@ -4,6 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.database import Base, get_db
 from app.main import app
 
@@ -15,14 +16,19 @@ def no_real_notion_calls(monkeypatch):
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    Base.metadata.create_all(bind=engine)
+
+    # main.py's lifespan calls Base.metadata.create_all(bind=engine) using the
+    # module-level `engine` it imported from app.database; point that at our
+    # in-memory engine too, otherwise starting TestClient touches the real
+    # default sqlite file on disk as a side effect.
+    monkeypatch.setattr(main_module, "engine", engine)
 
     def override_get_db():
         db = TestingSessionLocal()
