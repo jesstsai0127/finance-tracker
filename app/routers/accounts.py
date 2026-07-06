@@ -1,10 +1,22 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.database import get_db
+from app.services import notion
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
+
+
+def _sync_to_notion(account: models.Account, db: Session) -> None:
+    try:
+        notion.sync_account(account, db)
+    except Exception:
+        logger.exception("unexpected error syncing account %s to Notion", account.id)
 
 
 @router.get("", response_model=list[schemas.AccountOut])
@@ -18,6 +30,7 @@ def create_account(payload: schemas.AccountCreate, db: Session = Depends(get_db)
     db.add(account)
     db.commit()
     db.refresh(account)
+    _sync_to_notion(account, db)
     return account
 
 
@@ -32,4 +45,5 @@ def update_account(
         setattr(account, field, value)
     db.commit()
     db.refresh(account)
+    _sync_to_notion(account, db)
     return account
