@@ -38,6 +38,26 @@ def test_networth_sums_accounts_and_priced_holdings(client, monkeypatch):
     assert body["total_by_currency"] == {"TWD": 20000.0, "USD": 900.0}
 
 
+def test_networth_subtracts_loan_and_credit_card_balances(client):
+    client.post(
+        "/v1/accounts",
+        json={"name": "永豐銀行", "institution": "永豐", "type": "deposit", "balance": 100000, "currency": "TWD"},
+    )
+    client.post(
+        "/v1/accounts",
+        json={"name": "房貸", "institution": "永豐", "type": "loan", "balance": 30000, "currency": "TWD"},
+    )
+    client.post(
+        "/v1/accounts",
+        json={"name": "信用卡", "institution": "玉山", "type": "credit_card", "balance": 5000, "currency": "TWD"},
+    )
+
+    resp = client.get("/v1/networth")
+    body = resp.json()
+    assert body["accounts_total"] == {"TWD": 100000 - 30000 - 5000}
+    assert body["total_by_currency"] == {"TWD": 65000}
+
+
 def test_networth_skips_holdings_with_unknown_price(client, monkeypatch):
     client.post("/v1/holdings", json={"symbol": "0000", "market": "TW", "quantity": 5})
 
