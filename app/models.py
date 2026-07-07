@@ -8,7 +8,7 @@ from app.database import Base
 
 # 舊版固定 4 選項留著給推斷 is_liability 預設值用（沒有明確指定時，這兩個字串視為負債）；
 # type 欄位本身已經改成自由文字，不再限制只能是這幾個值。
-LEGACY_LIABILITY_TYPES = {"loan", "credit_card"}
+LEGACY_LIABILITY_TYPES = {"loan", "credit_card", "貸款", "信用卡"}
 
 
 def _utcnow() -> datetime:
