@@ -109,6 +109,8 @@ async function load() {
   const data = await res.json();
 
   renderTotals(document.getElementById('total-list'), data.total_by_currency);
+  const hasBreakdown = Object.keys(data.accounts_total).length > 0 || Object.keys(data.holdings_value).length > 0;
+  document.getElementById('breakdown-label').style.display = hasBreakdown ? '' : 'none';
   renderBreakdown(document.getElementById('accounts-breakdown'), '帳戶', data.accounts_total);
   renderBreakdown(document.getElementById('holdings-breakdown'), '持股', data.holdings_value);
 }
