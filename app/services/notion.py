@@ -28,6 +28,16 @@ def _upsert_page(page_id: str | None, database_id: str, properties: dict) -> str
     if headers is None:
         logger.warning("NOTION_API_KEY not set, skipping Notion sync")
         return None
+    def _create() -> httpx.Response:
+        return client.post(
+            f"{NOTION_API_BASE}/pages",
+            headers=headers,
+            json={
+                "parent": {"type": "database_id", "database_id": database_id},
+                "properties": properties,
+            },
+        )
+
     try:
         with httpx.Client(timeout=10) as client:
             if page_id:
@@ -36,15 +46,13 @@ def _upsert_page(page_id: str | None, database_id: str, properties: dict) -> str
                     headers=headers,
                     json={"properties": properties},
                 )
+                if resp.status_code == 404:
+                    # 頁面在 Notion 那邊被刪掉了，直接建一頁新的，讓呼叫端拿到
+                    # 新 page_id 覆蓋掉舊的失效 id，而不是每次都對著死掉的 id 重試
+                    logger.warning("Notion page %s no longer exists, recreating", page_id)
+                    resp = _create()
             else:
-                resp = client.post(
-                    f"{NOTION_API_BASE}/pages",
-                    headers=headers,
-                    json={
-                        "parent": {"type": "database_id", "database_id": database_id},
-                        "properties": properties,
-                    },
-                )
+                resp = _create()
             resp.raise_for_status()
             return resp.json()["id"]
     except (httpx.HTTPError, KeyError) as exc:
