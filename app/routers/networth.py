@@ -27,7 +27,9 @@ def get_networth(db: Session = Depends(get_db)):
         for holding in db.query(models.Holding).all():
             try:
                 price = get_price(holding.symbol, holding.market, client=client)
-            except PriceNotFoundError:
+            except (PriceNotFoundError, httpx.HTTPError, ValueError, TypeError):
+                # 單一持股的報價來源掛掉/資料格式異常，跳過這一筆，不要讓整個
+                # /networth 因為一檔股票查不到價就回 500
                 continue
             currency = _MARKET_CURRENCY[holding.market]
             holdings_value[currency] += price * holding.quantity
