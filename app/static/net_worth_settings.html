@@ -6,21 +6,25 @@
 <title>Net Worth Settings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+  * { -webkit-tap-highlight-color: transparent; }
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: #1c1c1e;
     color: #f5f5f7;
     margin: 0;
-    padding: 48px 20px;
+    padding: 48px 20px 100px;
   }
   .page { max-width: 460px; margin: 0 auto; }
   h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px; }
   .subtitle { font-size: 14px; color: #98989d; margin: 0 0 36px; }
-  .back-link { display: inline-block; font-size: 14px; color: #98989d; text-decoration: none; border-bottom: 1px solid #636366; margin-bottom: 36px; }
-  .back-link:hover { color: #f5f5f7; }
+  .back-link { display: inline-block; font-size: 14px; color: #409cff; text-decoration: none; margin-bottom: 36px; }
+  .back-link:hover { text-decoration: underline; }
   .section-label { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #8e8e93; text-transform: uppercase; margin: 0 0 12px; }
-  .section { margin-bottom: 36px; }
+  .section { margin-bottom: 20px; }
+
+  .card { background: #242426; border-radius: 14px; padding: 4px 16px; margin-bottom: 10px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #38383a; }
   .row:last-child { border-bottom: none; }
   .row-name { font-weight: 500; font-size: 15px; }
@@ -28,18 +32,31 @@
   .row-actions { display: flex; align-items: center; gap: 8px; }
   .empty { font-size: 14px; color: #8e8e93; padding: 13px 0; }
 
+  .field-label { font-size: 11px; color: #8e8e93; margin: 0 0 4px; }
   input[type=text], input[type=number], select {
     font-family: inherit;
-    font-size: 14px;
-    background: #2c2c2e;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 15px;
+    background: #242426;
     color: #f5f5f7;
-    border: 1px solid #38383a;
+    border: 1px solid #3a3a3c;
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
   }
-  input[type=number] { width: 100px; }
+  input.balance-input, input.quantity-input { width: 90px; margin-bottom: 0; padding: 6px 8px; font-size: 14px; }
   input::placeholder { color: #636366; }
-  label.checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #98989d; }
+
+  .toggle-card { background: #242426; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 26px; flex: 0 0 auto; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .track { position: absolute; inset: 0; background: #3a3a3c; border-radius: 13px; transition: background .15s; }
+  .thumb {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    background: #f5f5f7; border-radius: 50%; transition: transform .15s;
+  }
 
   button {
     font-family: inherit;
@@ -52,9 +69,12 @@
   }
   button.save { background: #38383a; color: #f5f5f7; }
   button.delete { background: transparent; color: #ff453a; border: 1px solid #ff453a; }
-  button.add { background: #f5f5f7; color: #1c1c1e; margin-top: 4px; }
+  button.add {
+    width: 100%; box-sizing: border-box; background: #409cff; color: #fff;
+    font-size: 15px; font-weight: 500; padding: 13px; border-radius: 10px; margin-top: 4px;
+  }
 
-  form.add-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .add-form { margin-top: 12px; }
   .error { font-size: 13px; color: #ff453a; margin-top: 24px; }
 </style>
 </head>
@@ -65,26 +85,43 @@
     <p class="subtitle" id="subtitle"></p>
 
     <p class="section-label" id="accounts-label"></p>
-    <div class="section" id="accounts-list"></div>
+    <div class="card section" id="accounts-list"></div>
     <form class="add-form" id="add-account-form">
+      <p class="field-label" id="l-name"></p>
       <input type="text" name="name" id="ph-name" required>
+      <p class="field-label" id="l-institution"></p>
       <input type="text" name="institution" id="ph-institution" required>
+      <p class="field-label" id="l-type"></p>
       <input type="text" name="type" list="type-suggestions" id="ph-type" required>
       <datalist id="type-suggestions">
         <option value="存款"><option value="貸款"><option value="信用卡">
         <option value="現金"><option value="房地產"><option value="退休金"><option value="保單">
       </datalist>
-      <label class="checkbox"><input type="checkbox" name="is_liability"> <span id="ph-liability"></span></label>
+      <div class="toggle-card">
+        <div class="toggle-row">
+          <span id="l-liability" style="font-size:15px;"></span>
+          <label class="switch">
+            <input type="checkbox" name="is_liability" id="isLiabilityToggle">
+            <span class="track" id="isLiabilityTrack"></span>
+            <span class="thumb" id="isLiabilityThumb"></span>
+          </label>
+        </div>
+      </div>
+      <p class="field-label" id="l-currency"></p>
       <select name="currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
+      <p class="field-label" id="l-balance"></p>
       <input type="number" step="any" name="balance" id="ph-balance">
       <button type="submit" class="add" id="ph-add-account"></button>
     </form>
 
     <p class="section-label" id="holdings-label" style="margin-top:36px"></p>
-    <div class="section" id="holdings-list"></div>
+    <div class="card section" id="holdings-list"></div>
     <form class="add-form" id="add-holding-form">
+      <p class="field-label" id="l-symbol"></p>
       <input type="text" name="symbol" id="ph-symbol" required>
+      <p class="field-label" id="l-market"></p>
       <select name="market"><option value="TW">TW</option><option value="US">US</option></select>
+      <p class="field-label" id="l-quantity"></p>
       <input type="number" step="any" name="quantity" id="ph-quantity">
       <button type="submit" class="add" id="ph-add-holding"></button>
     </form>
@@ -93,6 +130,14 @@
   </div>
 
 <script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#1c1c1e');
+  tg.setBackgroundColor('#1c1c1e');
+}
+
 const STRINGS = {
   'zh-Hant': {
     title: 'Net Worth Settings',
@@ -107,18 +152,19 @@ const STRINGS = {
     addAccount: '新增帳戶',
     addHolding: '新增持股',
     liability: '這是負債（欠的錢）',
-    phName: '名稱',
-    phInstitution: '機構',
-    phType: '類型（自由輸入）',
-    phBalance: '起始金額（可留空）',
-    phSymbol: '代號（例：2330）',
-    phQuantity: '股數（可留空）',
+    lName: '名稱', lInstitution: '機構', lType: '類型（自由輸入）', lCurrency: '幣別', lBalance: '起始金額（可留空）',
+    lSymbol: '代號（例：2330）', lMarket: '市場', lQuantity: '股數（可留空）',
+    confirmDeleteAccount: (name) => `確定要刪除帳戶「${name}」嗎？這個動作無法復原。`,
+    confirmDeleteHolding: (symbol) => `確定要刪除持股「${symbol}」嗎？這個動作無法復原。`,
     asset: '資產',
     liabilityTag: '負債'
   }
 };
 const LOCALE = 'zh-Hant';
-function t(key) { return STRINGS[LOCALE][key]; }
+function t(key, ...args) {
+  const v = STRINGS[LOCALE][key];
+  return typeof v === 'function' ? v(...args) : v;
+}
 
 const LEGACY_TYPE_LABELS = { deposit: '存款', loan: '貸款', credit_card: '信用卡', cash: '現金' };
 
@@ -179,7 +225,10 @@ function renderAccounts(accounts) {
       } catch (err) { showError(err); }
     };
     const deleteBtn = el('button', 'delete', t('delete'));
+    // 刪帳戶是不可逆操作、又是真的金融資料，補一個確認對話框，
+    // 不要點了就直接刪（之前完全沒有這層防呆）
     deleteBtn.onclick = async () => {
+      if (!confirm(t('confirmDeleteAccount', a.name))) return;
       try {
         clearError();
         await api('DELETE', `/v1/accounts/${a.id}`);
@@ -217,6 +266,7 @@ function renderHoldings(holdings) {
     quantityInput.type = 'number';
     quantityInput.step = 'any';
     quantityInput.value = h.quantity;
+    quantityInput.className = 'quantity-input';
     const saveBtn = el('button', 'save', t('save'));
     saveBtn.onclick = async () => {
       try {
@@ -227,6 +277,7 @@ function renderHoldings(holdings) {
     };
     const deleteBtn = el('button', 'delete', t('delete'));
     deleteBtn.onclick = async () => {
+      if (!confirm(t('confirmDeleteHolding', h.symbol))) return;
       try {
         clearError();
         await api('DELETE', `/v1/holdings/${h.id}`);
@@ -252,20 +303,42 @@ async function refreshAll() {
   renderHoldings(holdings);
 }
 
+function wireToggle(checkboxId, trackId, thumbId) {
+  const checkbox = document.getElementById(checkboxId);
+  const track = document.getElementById(trackId);
+  const thumb = document.getElementById(thumbId);
+  const apply = () => {
+    track.style.background = checkbox.checked ? '#409cff' : '#3a3a3c';
+    thumb.style.transform = checkbox.checked ? 'translateX(18px)' : 'translateX(0)';
+  };
+  apply();
+  checkbox.addEventListener('change', apply);
+  return checkbox;
+}
+const isLiabilityToggle = wireToggle('isLiabilityToggle', 'isLiabilityTrack', 'isLiabilityThumb');
+
 function applyStrings() {
   document.getElementById('back-link').textContent = t('backLink');
   document.getElementById('title').textContent = t('title');
   document.getElementById('subtitle').textContent = t('subtitle');
   document.getElementById('accounts-label').textContent = t('accountsLabel');
   document.getElementById('holdings-label').textContent = t('holdingsLabel');
-  document.getElementById('ph-name').placeholder = t('phName');
-  document.getElementById('ph-institution').placeholder = t('phInstitution');
-  document.getElementById('ph-type').placeholder = t('phType');
-  document.getElementById('ph-liability').textContent = t('liability');
-  document.getElementById('ph-balance').placeholder = t('phBalance');
+  document.getElementById('l-name').textContent = t('lName');
+  document.getElementById('ph-name').placeholder = t('lName');
+  document.getElementById('l-institution').textContent = t('lInstitution');
+  document.getElementById('ph-institution').placeholder = t('lInstitution');
+  document.getElementById('l-type').textContent = t('lType');
+  document.getElementById('ph-type').placeholder = t('lType');
+  document.getElementById('l-liability').textContent = t('liability');
+  document.getElementById('l-currency').textContent = t('lCurrency');
+  document.getElementById('l-balance').textContent = t('lBalance');
+  document.getElementById('ph-balance').placeholder = t('lBalance');
   document.getElementById('ph-add-account').textContent = t('addAccount');
-  document.getElementById('ph-symbol').placeholder = t('phSymbol');
-  document.getElementById('ph-quantity').placeholder = t('phQuantity');
+  document.getElementById('l-symbol').textContent = t('lSymbol');
+  document.getElementById('ph-symbol').placeholder = t('lSymbol');
+  document.getElementById('l-market').textContent = t('lMarket');
+  document.getElementById('l-quantity').textContent = t('lQuantity');
+  document.getElementById('ph-quantity').placeholder = t('lQuantity');
   document.getElementById('ph-add-holding').textContent = t('addHolding');
 }
 
@@ -279,11 +352,13 @@ document.getElementById('add-account-form').addEventListener('submit', async (e)
       name: form.get('name'),
       institution: form.get('institution'),
       type: form.get('type'),
-      is_liability: form.get('is_liability') === 'on',
+      is_liability: isLiabilityToggle.checked,
       currency: form.get('currency'),
       ...(balance ? { balance: Number(balance) } : {})
     });
     e.target.reset();
+    isLiabilityToggle.checked = false;
+    isLiabilityToggle.dispatchEvent(new Event('change'));
     await refreshAll();
   } catch (err) { showError(err); }
 });
