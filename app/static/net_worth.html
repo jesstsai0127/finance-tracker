@@ -6,6 +6,7 @@
 <title>Net Worth</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -19,18 +20,19 @@
   .subtitle { font-size: 14px; color: #98989d; margin: 0 0 36px; }
   .section-label { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #8e8e93; text-transform: uppercase; margin: 0 0 12px; }
   .section { margin-bottom: 36px; }
+  .card { background: #242426; border-radius: 14px; padding: 4px 16px; margin-bottom: 10px; }
   .total-row { display: flex; align-items: baseline; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid #38383a; }
   .total-row:last-child { border-bottom: none; }
   .total-currency { font-size: 15px; color: #98989d; }
-  .total-amount { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .total-amount { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: #409cff; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #38383a; }
   .row:last-child { border-bottom: none; }
   .row-left { font-size: 15px; }
   .row-amount { font-size: 15px; font-weight: 500; white-space: nowrap; }
-  .empty { font-size: 14px; color: #8e8e93; }
+  .empty { font-size: 14px; color: #8e8e93; padding: 13px 0; }
   .error { font-size: 13px; color: #ff453a; margin-top: 24px; }
-  .settings-link { display: inline-block; margin-top: 8px; font-size: 14px; color: #98989d; text-decoration: none; border-bottom: 1px solid #636366; }
-  .settings-link:hover { color: #f5f5f7; }
+  .settings-link { display: inline-block; margin-top: 8px; font-size: 14px; color: #409cff; text-decoration: none; }
+  .settings-link:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -39,17 +41,25 @@
     <p class="subtitle" id="subtitle"></p>
 
     <p class="section-label" id="total-label"></p>
-    <div class="section" id="total-list"></div>
+    <div class="card section" id="total-list"></div>
 
     <p class="section-label" id="breakdown-label"></p>
-    <div class="section" id="accounts-breakdown"></div>
-    <div class="section" id="holdings-breakdown"></div>
+    <div class="card section" id="accounts-breakdown"></div>
+    <div class="card section" id="holdings-breakdown"></div>
 
     <a class="settings-link" href="/net_worth_settings" id="settings-link"></a>
     <div class="error" id="error"></div>
   </div>
 
 <script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#1c1c1e');
+  tg.setBackgroundColor('#1c1c1e');
+}
+
 const STRINGS = {
   'zh-Hant': {
     title: 'Net Worth',
@@ -88,6 +98,9 @@ function renderTotals(container, totalByCurrency) {
 function renderBreakdown(container, label, valuesByCurrency) {
   container.innerHTML = '';
   const entries = Object.entries(valuesByCurrency);
+  // 沒有資料時把容器本身藏起來，不要留一個沒有內容、只剩 padding 的空卡片
+  // （例如只有帳戶沒有持股時，持股那個卡片框不該還佔位置）
+  container.style.display = entries.length === 0 ? 'none' : '';
   if (entries.length === 0) return;
   for (const [currency, amount] of entries) {
     const row = el('div', 'row');
