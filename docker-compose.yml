@@ -10,11 +10,19 @@ services:
     # 127.0.0.1 給本機服務用（AXIS/tg-bridge 同一台機器上呼叫）；
     # Tailscale IP 給網頁 UI 用，只有同一個 tailnet 裡的裝置（例如手機）能連，不是對外公開網路。
     # YYDS 的 Tailscale IP 若變動（例如重新加入 tailnet），這裡要跟著更新。
+    # 3007（HTTPS）只綁 Tailscale IP：Telegram WebApp 按鈕強制要求 HTTPS 才能開，
+    # 本機呼叫（health check、AXIS 查詢淨值）不需要 WebApp，繼續走 3004 HTTP 就好。
     ports:
       - "127.0.0.1:3004:3004"
       - "100.104.146.38:3004:3004"
+      - "100.104.146.38:3007:3007"
     volumes:
       - ./data:/app/data
+      # 跟 tg-bridge 共用同一份 Tailscale 憑證（唯讀掛載），不是機密新增一份。
+      # 用 ${HOME} 讓 docker-compose 在 host 上自己組路徑，不用在 .env 額外設定
+      # 新變數（.env 是受保護的機密設定檔，能少改就少改，比照 tg-bridge 的 port
+      # 衍生慣例——這裡换成「路徑衍生」）
+      - ${HOME}/.secrets/tailscale-cert:/app/certs:ro
     restart: unless-stopped
     healthcheck:
       test:
