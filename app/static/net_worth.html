@@ -21,11 +21,11 @@
   .section-label { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #8e8e93; text-transform: uppercase; margin: 0 0 12px; }
   .section { margin-bottom: 36px; }
   .card { background: #242426; border-radius: 14px; padding: 4px 16px; margin-bottom: 10px; }
-  .total-row { display: flex; align-items: baseline; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid #38383a; }
-  .total-row:last-child { border-bottom: none; }
-  .total-currency { font-size: 15px; color: #98989d; }
-  .total-amount { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: #409cff; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #38383a; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #242426; border-radius: 14px; overflow: hidden; margin-bottom: 10px; }
+  .stat-card { background: #242426; padding: 16px; }
+  .stat-label { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #98989d; text-transform: uppercase; margin: 0 0 6px; }
+  .stat-amount { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; color: #409cff; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid #313133; }
   .row:last-child { border-bottom: none; }
   .row-left { font-size: 15px; }
   .row-amount { font-size: 15px; font-weight: 500; white-space: nowrap; }
@@ -41,7 +41,7 @@
     <p class="subtitle" id="subtitle"></p>
 
     <p class="section-label" id="total-label"></p>
-    <div class="card section" id="total-list"></div>
+    <div class="stat-grid section" id="total-list"></div>
 
     <p class="section-label" id="breakdown-label"></p>
     <div class="card section" id="accounts-breakdown"></div>
@@ -88,10 +88,10 @@ function renderTotals(container, totalByCurrency) {
     return;
   }
   for (const [currency, amount] of entries) {
-    const row = el('div', 'total-row');
-    row.appendChild(el('span', 'total-currency', currency));
-    row.appendChild(el('span', 'total-amount', amount.toLocaleString('zh-TW')));
-    container.appendChild(row);
+    const card = el('div', 'stat-card');
+    card.appendChild(el('div', 'stat-label', currency));
+    card.appendChild(el('div', 'stat-amount', amount.toLocaleString('zh-TW')));
+    container.appendChild(card);
   }
 }
 
